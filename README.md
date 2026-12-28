@@ -32,6 +32,10 @@ From a configured MSVC Developer Command Prompt:
 cl /nologo /std:c++17 /EHsc /W4 /O2 /DNDEBUG /DUNICODE /D_UNICODE ClipDrag.cpp /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib msimg32.lib
 ```
 
+## Application icon
+
+The vector master is `assets/ClipDrag.svg`. CMake decodes the checked-in `assets/ClipDrag.ico.base64` into a Windows icon resource and embeds it into `ClipDrag.exe`. The same embedded icon is used in the system tray. Both MSVC and MinGW builds use this resource.
+
 ## Portability
 
 No installer, administrator rights, registry changes, or third-party libraries are required. The app registers a global hotkey only while it is running.

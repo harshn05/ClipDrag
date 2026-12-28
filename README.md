@@ -26,7 +26,7 @@ The executable is `build_mingw/ClipDrag.exe`.
 
 ## Build with MSVC
 
-From a configured MSVC Developer Command Prompt or your portable EnCarve MSVC environment:
+From a configured MSVC Developer Command Prompt:
 
 ```bat
 cl /nologo /std:c++17 /EHsc /W4 /O2 /DNDEBUG /DUNICODE /D_UNICODE ClipDrag.cpp /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib msimg32.lib

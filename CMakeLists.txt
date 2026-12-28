@@ -6,6 +6,8 @@ project(ClipDrag
     LANGUAGES CXX
 )
 
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 add_executable(ClipDrag WIN32 ClipDrag.cpp)
 
 if(MINGW)
@@ -19,7 +21,7 @@ target_compile_definitions(ClipDrag PRIVATE
     _UNICODE
 )
 
-target_link_libraries(ClipDrag PRIVATE user32 gdi32)
+target_link_libraries(ClipDrag PRIVATE user32 gdi32 shell32 msimg32)
 
 if(MSVC)
     target_compile_options(ClipDrag PRIVATE

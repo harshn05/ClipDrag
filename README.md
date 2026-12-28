@@ -8,7 +8,9 @@ A lightweight, portable Windows screenshot clipping utility built with native C+
 2. Press `Ctrl+Shift+X`.
 3. Drag with the left mouse button to select a rectangular screen region.
 4. Release to copy the selected image to the clipboard.
-5. Paste with `Ctrl+V`. Press `Esc` to cancel.
+5. Paste with `Ctrl+V`. Press `Esc` or right-click to cancel.
+
+ClipDrag stays in the system tray. Right-click its icon to capture or to **Exit**.
 
 ## Build with CMake and MinGW-w64
 
@@ -24,10 +26,10 @@ The executable is `build_mingw/ClipDrag.exe`.
 
 ## Build with MSVC
 
-From a configured MSVC Developer Command Prompt or your portable WinDev MSVC environment:
+From a configured MSVC Developer Command Prompt or your portable EnCarve MSVC environment:
 
 ```bat
-cl /nologo /std:c++17 /EHsc /W4 /O2 /DNDEBUG /DUNICODE /D_UNICODE ClipDrag.cpp /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib
+cl /nologo /std:c++17 /EHsc /W4 /O2 /DNDEBUG /DUNICODE /D_UNICODE ClipDrag.cpp /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib msimg32.lib
 ```
 
 ## Portability

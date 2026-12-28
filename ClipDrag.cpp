@@ -466,7 +466,9 @@ bool AddTrayIcon(HWND hwnd)
     data.uID = TRAY_ID;
     data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     data.uCallbackMessage = WM_TRAY;
-    data.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    data.hIcon = LoadIconW(g_instance, MAKEINTRESOURCEW(101));
+    if (!data.hIcon)
+        data.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     lstrcpynW(data.szTip, L"ClipDrag (Ctrl+Shift+X)", ARRAYSIZE(data.szTip));
     return Shell_NotifyIconW(NIM_ADD, &data) != FALSE;
 }

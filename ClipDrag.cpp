@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <shellapi.h>
+#include "resource.h"
 #include <algorithm>
 
 namespace {
@@ -466,7 +467,11 @@ bool AddTrayIcon(HWND hwnd)
     data.uID = TRAY_ID;
     data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     data.uCallbackMessage = WM_TRAY;
-    data.hIcon = LoadIconW(g_instance, MAKEINTRESOURCEW(101));
+    data.hIcon = static_cast<HICON>(LoadImageW(
+        g_instance, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+        GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
+    if (!data.hIcon)
+        return false;
     lstrcpynW(data.szTip, L"ClipDrag (Ctrl+Shift+X)", ARRAYSIZE(data.szTip));
     return Shell_NotifyIconW(NIM_ADD, &data) != FALSE;
 }
@@ -583,15 +588,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     if (!controller)
         return 1;
 
-    if (!RegisterHotKey(controller, HOTKEY_ID, HOTKEY_MODIFIERS, HOTKEY_KEY)) {
+    const bool hotkeyRegistered =
+        RegisterHotKey(controller, HOTKEY_ID, HOTKEY_MODIFIERS, HOTKEY_KEY) != FALSE;
+    if (!hotkeyRegistered) {
         MessageBoxW(nullptr,
-            L"Could not register Ctrl+Shift+X. Another app may already use this hotkey.",
+            L"Could not register Ctrl+Shift+X. Another app may already use this hotkey.\n\n"
+            L"ClipDrag will keep running. Use the system tray icon to start captures.",
             L"ClipDrag", MB_OK | MB_ICONWARNING);
-        DestroyWindow(controller);
-        return 1;
     }
 
-    // Without the icon there is still the hotkey, so this is not fatal.
+    // Tray capture remains available even when the global hotkey is occupied.
     AddTrayIcon(controller);
 
     MSG msg{};
@@ -600,5 +606,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         DispatchMessageW(&msg);
     }
 
+    if (mutex)
+        CloseHandle(mutex);
     return static_cast<int>(msg.wParam);
 }

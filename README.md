@@ -26,7 +26,7 @@ To cancel a selection, press `Esc` or right-click.
 
 To exit ClipDrag, right-click its system tray icon and choose **Exit**.
 
-If `Ctrl+Shift+X` cannot be registered, another application may already be using that hotkey.
+If `Ctrl+Shift+X` is already registered by another application, ClipDrag will still stay running. You can start captures by double-clicking the tray icon or choosing **Capture** from its context menu.
 
 ## Build
 
@@ -62,18 +62,21 @@ To use a different build directory, replace `build` with the directory of your c
 
 ```text
 ClipDrag/
-├── assets/
-│   ├── ClipDrag.ico       # Windows application icon
-│   └── ClipDrag.rc.in     # CMake resource script template
 ├── .github/
 │   └── workflows/
-│       └── build.yml      # MSVC and MinGW CI builds
+│       └── build.yml      # MSVC CI build and artifact upload
+├── assets/
+│   ├── ClipDrag.ico       # Windows application icon
+│   ├── ClipDrag.rc.in     # CMake resource script template
+│   └── ClipDrag.svg       # Editable icon artwork
 ├── CMakeLists.txt
 ├── ClipDrag.cpp
-└── README.md
+├── LICENSE
+├── README.md
+└── resource.h             # Shared Windows resource identifiers
 ```
 
-The SVG artwork is maintained separately as the editable icon source. The checked-in ICO is embedded into the Windows executable through the resource compiler.
+The checked-in ICO is embedded into the Windows executable through the resource compiler. The SVG is maintained as the editable artwork source.
 
 ## How it works
 
@@ -94,4 +97,4 @@ The desktop snapshot remains fixed during selection, so the captured region does
 
 - Protected video, secure desktop prompts, and some hardware-accelerated surfaces may not be capturable.
 - The clipboard currently receives the image in `CF_BITMAP` format.
-- The global hotkey may be unavailable if another application has already registered it.
+- If another application owns `Ctrl+Shift+X`, the hotkey shortcut is unavailable, but tray-based capture remains available.

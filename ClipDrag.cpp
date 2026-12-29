@@ -74,6 +74,11 @@ void SetBestAvailableDpiAwareness()
     SetProcessDPIAware();
 }
 
+bool IsValidGdiObject(HGDIOBJ object)
+{
+    return object != nullptr && object != HGDI_ERROR;
+}
+
 void FreeBitmap(HBITMAP& bitmap)
 {
     if (bitmap) {
@@ -104,14 +109,22 @@ bool CreateOverlayBitmaps(HDC screenDC)
         HGDIOBJ oldSource = SelectObject(sourceDC, g_desktopBitmap);
         HGDIOBJ oldDim = SelectObject(dimDC, g_dimBitmap);
         HGDIOBJ oldBlack = SelectObject(blackDC, black);
-        const BLENDFUNCTION blend{ AC_SRC_OVER, 0, DIM_ALPHA, 0 };
-        ok = PatBlt(blackDC, 0, 0, 1, 1, BLACKNESS)
-            && BitBlt(dimDC, 0, 0, g_virtualWidth, g_virtualHeight, sourceDC, 0, 0, SRCCOPY)
-            && AlphaBlend(dimDC, 0, 0, g_virtualWidth, g_virtualHeight,
-                          blackDC, 0, 0, 1, 1, blend);
-        SelectObject(sourceDC, oldSource);
-        SelectObject(dimDC, oldDim);
-        SelectObject(blackDC, oldBlack);
+        const bool sourceSelected = IsValidGdiObject(oldSource);
+        const bool dimSelected = IsValidGdiObject(oldDim);
+        const bool blackSelected = IsValidGdiObject(oldBlack);
+
+        if (sourceSelected && dimSelected && blackSelected) {
+            const BLENDFUNCTION blend{ AC_SRC_OVER, 0, DIM_ALPHA, 0 };
+            ok = PatBlt(blackDC, 0, 0, 1, 1, BLACKNESS)
+                && BitBlt(dimDC, 0, 0, g_virtualWidth, g_virtualHeight,
+                          sourceDC, 0, 0, SRCCOPY)
+                && AlphaBlend(dimDC, 0, 0, g_virtualWidth, g_virtualHeight,
+                              blackDC, 0, 0, 1, 1, blend);
+        }
+
+        if (sourceSelected) SelectObject(sourceDC, oldSource);
+        if (dimSelected) SelectObject(dimDC, oldDim);
+        if (blackSelected) SelectObject(blackDC, oldBlack);
     }
 
     FreeBitmap(black);
@@ -144,9 +157,11 @@ bool CaptureDesktop()
 
     if (memoryDC && bitmap) {
         HGDIOBJ old = SelectObject(memoryDC, bitmap);
-        ok = BitBlt(memoryDC, 0, 0, g_virtualWidth, g_virtualHeight,
-                    screenDC, g_virtualX, g_virtualY, SRCCOPY | CAPTUREBLT) != FALSE;
-        SelectObject(memoryDC, old);
+        if (IsValidGdiObject(old)) {
+            ok = BitBlt(memoryDC, 0, 0, g_virtualWidth, g_virtualHeight,
+                        screenDC, g_virtualX, g_virtualY, SRCCOPY | CAPTUREBLT) != FALSE;
+            SelectObject(memoryDC, old);
+        }
     }
 
     if (memoryDC)
@@ -238,10 +253,16 @@ bool CopySelectionToClipboard(const RECT& r)
     if (sourceDC && targetDC && cropped) {
         HGDIOBJ oldSource = SelectObject(sourceDC, g_desktopBitmap);
         HGDIOBJ oldTarget = SelectObject(targetDC, cropped);
-        copied = BitBlt(targetDC, 0, 0, width, height,
-                        sourceDC, r.left, r.top, SRCCOPY) != FALSE;
-        SelectObject(sourceDC, oldSource);
-        SelectObject(targetDC, oldTarget);
+        const bool sourceSelected = IsValidGdiObject(oldSource);
+        const bool targetSelected = IsValidGdiObject(oldTarget);
+
+        if (sourceSelected && targetSelected) {
+            copied = BitBlt(targetDC, 0, 0, width, height,
+                            sourceDC, r.left, r.top, SRCCOPY) != FALSE;
+        }
+
+        if (sourceSelected) SelectObject(sourceDC, oldSource);
+        if (targetSelected) SelectObject(targetDC, oldTarget);
     }
 
     if (sourceDC)
@@ -328,6 +349,7 @@ void DrawLabel(HDC dc, const wchar_t* text, POINT anchor)
                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                              CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
     HGDIOBJ oldFont = SelectObject(dc, font ? font : GetStockObject(DEFAULT_GUI_FONT));
+    const bool fontSelected = IsValidGdiObject(oldFont);
 
     const int length = lstrlenW(text);
     const int pad = MulDiv(6, dpi, 96);
@@ -346,7 +368,8 @@ void DrawLabel(HDC dc, const wchar_t* text, POINT anchor)
     SetTextColor(dc, RGB(255, 255, 255));
     TextOutW(dc, left + pad, top + pad, text, length);
 
-    SelectObject(dc, oldFont);
+    if (fontSelected)
+        SelectObject(dc, oldFont);
     if (font)
         DeleteObject(font);
 }
@@ -358,11 +381,15 @@ void PaintOverlay(HWND hwnd)
     HDC bufferDC = CreateCompatibleDC(dc);
     HDC sourceDC = CreateCompatibleDC(dc);
 
-    if (bufferDC && sourceDC && g_backBuffer) {
+    if (bufferDC && sourceDC && g_backBuffer && g_dimBitmap) {
         HGDIOBJ oldBuffer = SelectObject(bufferDC, g_backBuffer);
         HGDIOBJ oldSource = SelectObject(sourceDC, g_dimBitmap);
-        BitBlt(bufferDC, 0, 0, g_virtualWidth, g_virtualHeight, sourceDC, 0, 0, SRCCOPY);
+        const bool bufferSelected = IsValidGdiObject(oldBuffer);
+        const bool sourceSelected = IsValidGdiObject(oldSource);
 
+        if (bufferSelected && sourceSelected &&
+            BitBlt(bufferDC, 0, 0, g_virtualWidth, g_virtualHeight,
+                   sourceDC, 0, 0, SRCCOPY)) {
         if (!g_dragging) {
             POINT cursor{};
             GetCursorPos(&cursor);
@@ -382,13 +409,20 @@ void PaintOverlay(HWND hwnd)
                    sourceDC, r.left, r.top, SRCCOPY);
 
             HPEN pen = CreatePen(PS_SOLID, 1, RGB(255, 255, 255));
-            HGDIOBJ oldPen = SelectObject(bufferDC, pen);
-            HGDIOBJ oldBrush = SelectObject(bufferDC, GetStockObject(HOLLOW_BRUSH));
-            // Drawn just outside the selection so it never hides captured pixels.
-            Rectangle(bufferDC, r.left - 1, r.top - 1, r.right + 1, r.bottom + 1);
-            SelectObject(bufferDC, oldBrush);
-            SelectObject(bufferDC, oldPen);
-            DeleteObject(pen);
+            if (pen) {
+                HGDIOBJ oldPen = SelectObject(bufferDC, pen);
+                HGDIOBJ oldBrush = SelectObject(bufferDC, GetStockObject(HOLLOW_BRUSH));
+                const bool penSelected = IsValidGdiObject(oldPen);
+                const bool brushSelected = IsValidGdiObject(oldBrush);
+
+                if (penSelected && brushSelected) {
+                    // Drawn just outside the selection so it never hides captured pixels.
+                    Rectangle(bufferDC, r.left - 1, r.top - 1, r.right + 1, r.bottom + 1);
+                }
+                if (brushSelected) SelectObject(bufferDC, oldBrush);
+                if (penSelected) SelectObject(bufferDC, oldPen);
+                DeleteObject(pen);
+            }
 
             wchar_t dimensions[80]{};
             wsprintfW(dimensions, L"%d x %d", r.right - r.left, r.bottom - r.top);
@@ -396,8 +430,9 @@ void PaintOverlay(HWND hwnd)
         }
 
         BitBlt(dc, 0, 0, g_virtualWidth, g_virtualHeight, bufferDC, 0, 0, SRCCOPY);
-        SelectObject(sourceDC, oldSource);
-        SelectObject(bufferDC, oldBuffer);
+        }
+        if (sourceSelected) SelectObject(sourceDC, oldSource);
+        if (bufferSelected) SelectObject(bufferDC, oldBuffer);
     }
 
     if (sourceDC)

@@ -33,6 +33,7 @@ int g_virtualY = 0;
 int g_virtualWidth = 0;
 int g_virtualHeight = 0;
 bool g_dragging = false;
+bool g_hotkeyRegistered = false;
 POINT g_start{ 0, 0 };
 POINT g_current{ 0, 0 };
 
@@ -472,7 +473,8 @@ bool AddTrayIcon(HWND hwnd)
         GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
     if (!data.hIcon)
         return false;
-    lstrcpynW(data.szTip, L"ClipDrag (Ctrl+Shift+X)", ARRAYSIZE(data.szTip));
+    const wchar_t* tooltip = g_hotkeyRegistered ? L"ClipDrag (Ctrl+Shift+X)" : L"ClipDrag";
+    lstrcpynW(data.szTip, tooltip, ARRAYSIZE(data.szTip));
     return Shell_NotifyIconW(NIM_ADD, &data) != FALSE;
 }
 
@@ -490,7 +492,8 @@ void ShowTrayMenu(HWND hwnd)
     HMENU menu = CreatePopupMenu();
     if (!menu)
         return;
-    AppendMenuW(menu, MF_STRING, MENU_CAPTURE, L"Capture\tCtrl+Shift+X");
+    const wchar_t* captureLabel = g_hotkeyRegistered ? L"Capture\tCtrl+Shift+X" : L"Capture";
+    AppendMenuW(menu, MF_STRING, MENU_CAPTURE, captureLabel);
     AppendMenuW(menu, MF_STRING, MENU_EXIT, L"Exit");
 
     POINT cursor{};
@@ -588,17 +591,34 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     if (!controller)
         return 1;
 
-    const bool hotkeyRegistered =
+    g_hotkeyRegistered =
         RegisterHotKey(controller, HOTKEY_ID, HOTKEY_MODIFIERS, HOTKEY_KEY) != FALSE;
-    if (!hotkeyRegistered) {
+
+    // The tray is an alternative entry point when the global hotkey is unavailable.
+    const bool trayIconAdded = AddTrayIcon(controller);
+
+    if (!trayIconAdded && !g_hotkeyRegistered) {
         MessageBoxW(nullptr,
-            L"Could not register Ctrl+Shift+X. Another app may already use this hotkey.\n\n"
-            L"ClipDrag will keep running. Use the system tray icon to start captures.",
-            L"ClipDrag", MB_OK | MB_ICONWARNING);
+            L"ClipDrag could not register its global hotkey or create its system tray icon.\n\n"
+            L"The application will now exit.",
+            L"ClipDrag", MB_OK | MB_ICONERROR | MB_TOPMOST);
+        DestroyWindow(controller);
+        if (mutex)
+            CloseHandle(mutex);
+        return 1;
     }
 
-    // Tray capture remains available even when the global hotkey is occupied.
-    AddTrayIcon(controller);
+    if (!g_hotkeyRegistered) {
+        MessageBoxW(nullptr,
+            L"Could not register Ctrl+Shift+X. Another app may already use this hotkey.\n\n"
+            L"Use the ClipDrag system tray icon to start captures.",
+            L"ClipDrag", MB_OK | MB_ICONWARNING);
+    } else if (!trayIconAdded) {
+        MessageBoxW(nullptr,
+            L"Could not create the ClipDrag system tray icon.\n\n"
+            L"Captures are still available with Ctrl+Shift+X.",
+            L"ClipDrag", MB_OK | MB_ICONWARNING);
+    }
 
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {

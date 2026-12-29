@@ -16,6 +16,7 @@ configure_file(
 
 add_executable(ClipDrag WIN32
     ClipDrag.cpp
+    resource.h
     "${CMAKE_CURRENT_BINARY_DIR}/ClipDrag.rc"
 )
 
@@ -28,8 +29,7 @@ target_compile_definitions(ClipDrag PRIVATE UNICODE _UNICODE)
 target_link_libraries(ClipDrag PRIVATE user32 gdi32 shell32 msimg32)
 
 if(MSVC)
-    target_compile_options(ClipDrag PRIVATE /W4 /EHsc $<$<CONFIG:Release>:/O2>)
-    target_compile_definitions(ClipDrag PRIVATE $<$<CONFIG:Release>:NDEBUG>)
+    target_compile_options(ClipDrag PRIVATE /W4 /EHsc)
 else()
     target_compile_options(ClipDrag PRIVATE -Wall -Wextra)
 endif()

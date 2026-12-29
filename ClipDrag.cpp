@@ -177,10 +177,14 @@ HGLOBAL CreateDibClipboardData(HBITMAP bitmap, int width, int height, HDC screen
     if (!bitmap || width <= 0 || height <= 0)
         return nullptr;
 
-    const size_t pixelBytes = static_cast<size_t>(width) *
-                              static_cast<size_t>(height) * 4u;
-    if (pixelBytes > (std::numeric_limits<DWORD>::max)() ||
-        pixelBytes > (std::numeric_limits<size_t>::max)() - sizeof(BITMAPINFOHEADER))
+    const size_t maxPixelBytes = (std::numeric_limits<size_t>::max)() -
+                                 sizeof(BITMAPINFOHEADER);
+    const size_t rowCount = static_cast<size_t>(height);
+    if (static_cast<size_t>(width) > maxPixelBytes / 4u / rowCount)
+        return nullptr;
+
+    const size_t pixelBytes = static_cast<size_t>(width) * rowCount * 4u;
+    if (pixelBytes > (std::numeric_limits<DWORD>::max)())
         return nullptr;
 
     const SIZE_T totalBytes = sizeof(BITMAPINFOHEADER) + pixelBytes;

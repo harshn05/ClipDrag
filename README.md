@@ -96,5 +96,5 @@ The desktop snapshot remains fixed during selection, so the captured region does
 ## Limitations
 
 - Protected video, secure desktop prompts, and some hardware-accelerated surfaces may not be capturable.
-- The clipboard currently receives the image in `CF_BITMAP` format.
+- The clipboard receives both `CF_DIB` (top-down 32-bit DIB) and `CF_BITMAP` formats for broad application compatibility.
 - If another application owns `Ctrl+Shift+X`, the hotkey shortcut is unavailable, but tray-based capture remains available.

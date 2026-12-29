@@ -254,7 +254,10 @@ bool CopySelectionToClipboard(const RECT& r)
 
     // Prepare both formats before opening the clipboard. Windows takes ownership
     // of each handle only when the corresponding SetClipboardData call succeeds.
-    HGLOBAL dib = CreateDibClipboardData(cropped, width, height, screenDC);
+    HDC dibDC = GetDC(nullptr);
+    HGLOBAL dib = dibDC ? CreateDibClipboardData(cropped, width, height, dibDC) : nullptr;
+    if (dibDC)
+        ReleaseDC(nullptr, dibDC);
     bool dibTransferred = false;
     bool bitmapTransferred = false;
     for (int attempt = 0; attempt < 10; ++attempt) {

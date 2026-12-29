@@ -24,6 +24,7 @@ if(MINGW)
     target_link_options(ClipDrag PRIVATE -municode)
 endif()
 
+target_include_directories(ClipDrag PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(ClipDrag PRIVATE cxx_std_17)
 target_compile_definitions(ClipDrag PRIVATE UNICODE _UNICODE)
 target_link_libraries(ClipDrag PRIVATE user32 gdi32 shell32 msimg32)

@@ -10,6 +10,7 @@
 #include <shellapi.h>
 #include "resource.h"
 #include <algorithm>
+#include <limits>
 
 namespace {
 constexpr int HOTKEY_ID = 1;
@@ -169,6 +170,55 @@ bool CaptureDesktop()
     return ok;
 }
 
+// Converts the selected device-dependent bitmap to a top-down 32-bit DIB.
+// CF_DIB is widely supported by applications that do not consume CF_BITMAP.
+HGLOBAL CreateDibClipboardData(HBITMAP bitmap, int width, int height, HDC screenDC)
+{
+    if (!bitmap || width <= 0 || height <= 0)
+        return nullptr;
+
+    const size_t maxPixelBytes = (std::numeric_limits<size_t>::max)() -
+                                 sizeof(BITMAPINFOHEADER);
+    const size_t rowCount = static_cast<size_t>(height);
+    if (static_cast<size_t>(width) > maxPixelBytes / 4u / rowCount)
+        return nullptr;
+
+    const size_t pixelBytes = static_cast<size_t>(width) * rowCount * 4u;
+    if (pixelBytes > (std::numeric_limits<DWORD>::max)())
+        return nullptr;
+
+    const SIZE_T totalBytes = sizeof(BITMAPINFOHEADER) + pixelBytes;
+    HGLOBAL dib = GlobalAlloc(GMEM_MOVEABLE, totalBytes);
+    if (!dib)
+        return nullptr;
+
+    auto* info = static_cast<BITMAPINFO*>(GlobalLock(dib));
+    if (!info) {
+        GlobalFree(dib);
+        return nullptr;
+    }
+
+    info->bmiHeader = {};
+    info->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info->bmiHeader.biWidth = width;
+    info->bmiHeader.biHeight = -height; // top-down rows
+    info->bmiHeader.biPlanes = 1;
+    info->bmiHeader.biBitCount = 32;
+    info->bmiHeader.biCompression = BI_RGB;
+    info->bmiHeader.biSizeImage = static_cast<DWORD>(pixelBytes);
+
+    BYTE* pixels = reinterpret_cast<BYTE*>(info) + sizeof(BITMAPINFOHEADER);
+    const int lines = GetDIBits(screenDC, bitmap, 0, static_cast<UINT>(height),
+                                pixels, info, DIB_RGB_COLORS);
+    GlobalUnlock(dib);
+
+    if (lines != height) {
+        GlobalFree(dib);
+        return nullptr;
+    }
+    return dib;
+}
+
 bool CopySelectionToClipboard(const RECT& r)
 {
     const int width = r.right - r.left;
@@ -206,21 +256,40 @@ bool CopySelectionToClipboard(const RECT& r)
         return false;
     }
 
-    bool clipboardOwnsBitmap = false;
+    // Prepare both formats before opening the clipboard. Windows takes ownership
+    // of each handle only when the corresponding SetClipboardData call succeeds.
+    HDC dibDC = GetDC(nullptr);
+    HGLOBAL dib = dibDC ? CreateDibClipboardData(cropped, width, height, dibDC) : nullptr;
+    if (dibDC)
+        ReleaseDC(nullptr, dibDC);
+    bool dibTransferred = false;
+    bool bitmapTransferred = false;
     for (int attempt = 0; attempt < 10; ++attempt) {
         if (OpenClipboard(g_overlay)) {
-            if (EmptyClipboard() && SetClipboardData(CF_BITMAP, cropped))
-                clipboardOwnsBitmap = true;
+            if (EmptyClipboard()) {
+                if (dib && SetClipboardData(CF_DIB, dib)) {
+                    dibTransferred = true;
+                    dib = nullptr;
+                }
+                if (SetClipboardData(CF_BITMAP, cropped)) {
+                    bitmapTransferred = true;
+                    cropped = nullptr;
+                }
+            }
             CloseClipboard();
             break;
         }
         Sleep(20);
     }
 
-    if (!clipboardOwnsBitmap)
+    if (dib)
+        GlobalFree(dib);
+    if (cropped)
         DeleteObject(cropped);
 
-    return clipboardOwnsBitmap;
+    // Either format is sufficient for a successful copy. Some consumers prefer
+    // CF_DIB while others still request the native CF_BITMAP representation.
+    return dibTransferred || bitmapTransferred;
 }
 
 void CloseOverlay()

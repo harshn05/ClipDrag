@@ -1,2 +1,2 @@
-#define IDI_APP_ICON 101
+#include "../resource.h"
 IDI_APP_ICON ICON "@CLIPDRAG_ICON_RC_PATH@"
